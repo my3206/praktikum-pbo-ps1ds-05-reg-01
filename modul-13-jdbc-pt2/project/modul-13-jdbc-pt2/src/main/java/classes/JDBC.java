@@ -4,80 +4,136 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.sql.PreparedStatement;
 
 public class JDBC {
 
-    // Atribut (field) untuk menyimpan state koneksi dan status pesan
     Connection con;
     Statement stmt;
+    PreparedStatement pstmt;
+
     public boolean isConnected;
     public String message;
 
-    // Konstruktor: otomatis dijalankan saat objek 'new JDBC()' dibuat
+    // Konstruktor untuk koneksi database
     public JDBC() {
         try {
-            // Memuat kelas driver MySQL/MariaDB versi modern (Connector/J 8.x)
             Class.forName("com.mysql.cj.jdbc.Driver");
 
-            // Alamat koneksi menuju database 'test' di server lokal port 3306
             String url = "jdbc:mysql://localhost:3306/test?useSSL=false&serverTimezone=Asia/Jakarta";
 
-            // Membuka koneksi menggunakan username 'root' dan password yang telah diatur
             con = DriverManager.getConnection(url, "root", "Fembi.3206");
 
-            // Menyiapkan objek Statement untuk mengeksekusi perintah SQL
             stmt = con.createStatement();
 
             isConnected = true;
             message = "DB connected";
+
         } catch (Exception e) {
-            // Blok catch menangkap error jika koneksi gagal agar aplikasi tidak crash
             isConnected = false;
             message = e.getMessage();
         }
     }
 
-    // Method untuk menjalankan query perubahan data (INSERT, UPDATE, DELETE)
+    // Guided: INSERT, UPDATE, DELETE menggunakan Statement
     public void runQuery(String query) {
         try {
             if (stmt == null) {
                 message = "Statement belum siap (koneksi gagal)";
                 return;
             }
-            // executeUpdate mengembalikan jumlah baris yang terpengaruh oleh query
+
             int result = stmt.executeUpdate(query);
             message = "info: " + result + " rows affected";
+
         } catch (Exception e) {
             message = e.getMessage();
         }
     }
 
-    // Method baru untuk mengambil data (SELECT)
+    // Guided: SELECT menggunakan Statement
     public ResultSet getData(String query) {
         ResultSet rs = null;
+
         try {
             if (stmt == null) {
                 message = "Statement belum siap (koneksi gagal)";
                 return null;
             }
+
             rs = stmt.executeQuery(query);
+
         } catch (Exception e) {
             message = e.getMessage();
         }
+
         return rs;
     }
-    
-    // Method untuk menutup Statement dan Connection setelah selesai digunakan
+
+    // Unguided: INSERT, UPDATE, DELETE menggunakan PreparedStatement
+    public int executeUpdate(String query, Object... params) {
+        try {
+            if (con == null) {
+                message = "Koneksi database belum tersedia";
+                return -1;
+            }
+
+            try (PreparedStatement ps = con.prepareStatement(query)) {
+                for (int i = 0; i < params.length; i++) {
+                    ps.setObject(i + 1, params[i]);
+                }
+
+                int result = ps.executeUpdate();
+                message = "info: " + result + " rows affected";
+                return result;
+            }
+
+        } catch (Exception e) {
+            message = e.getMessage();
+            return -1;
+        }
+    }
+
+    // Unguided: SELECT menggunakan PreparedStatement
+    public ResultSet getPreparedData(String query, Object... params) {
+        try {
+            if (con == null) {
+                message = "Koneksi database belum tersedia";
+                return null;
+            }
+
+            pstmt = con.prepareStatement(query);
+
+            for (int i = 0; i < params.length; i++) {
+                pstmt.setObject(i + 1, params[i]);
+            }
+
+            return pstmt.executeQuery();
+
+        } catch (Exception e) {
+            message = e.getMessage();
+            return null;
+        }
+    }
+
+    // Menutup koneksi database
     public void disconnect() {
         try {
-            // Pengecekan null mencegah NullPointerException jika koneksi sejak awal gagal
+            if (pstmt != null) {
+                pstmt.close();
+            }
+
             if (stmt != null) {
                 stmt.close();
             }
+
             if (con != null) {
                 con.close();
             }
+
+            isConnected = false;
             message = "DB disconnected";
+
         } catch (Exception e) {
             message = e.getMessage();
         }
